@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Semitexa\Testing\Traits;
 
 use PHPUnit\Framework\Attributes\Before;
+use Semitexa\Core\Environment;
 use Semitexa\Orm\Adapter\SqlIdentifier;
 use Semitexa\Orm\Adapter\SqliteAdapter;
 use Semitexa\Orm\Application\Service\Transaction\SharedTestTransaction;
 use Semitexa\Orm\Domain\Model\ConnectionConfig;
 use Semitexa\Orm\Metadata\ResourceModelMetadataRegistry;
 use Semitexa\Orm\OrmManager;
+use Semitexa\Testing\Application\Service\Database\TestDatabaseGuard;
 
 /**
  * Empties tables before a test, for tests that cannot run inside a rolled-back
@@ -36,8 +38,13 @@ use Semitexa\Orm\OrmManager;
  * the tables are emptied with DELETE instead: TRUNCATE would commit that
  * transaction. On SQLite rows are deleted and AUTOINCREMENT counters reset.
  *
- * Only point a test run at a database whose contents you can lose:
- * `bin/semitexa test:run` uses the test database, DB_TEST_DATABASE.
+ * It empties only a test database, and refuses anything else with a
+ * \LogicException before a row is touched (TestDatabaseGuard): APP_ENV must be
+ * test, and the server must say the connection is on DB_TEST_DATABASE (default
+ * semitexa_test; DB_<NAME>_TEST_DATABASE for a named connection), or, on SQLite,
+ * in memory or in a file under the system temp directory. `bin/semitexa
+ * test:run` and ai:verify set both up; `vendor/bin/phpunit` in the app
+ * container does not, and is refused.
  */
 trait RefreshesTables
 {
@@ -88,6 +95,7 @@ trait RefreshesTables
         try {
             $adapter = $orm->getAdapter();
             if ($adapter instanceof SqliteAdapter) {
+                self::refuseUnlessTestDatabase($connectionName, 'sqlite', self::sqliteMainFile($adapter->getPdo()));
                 self::emptySqliteTables($adapter->getPdo(), $tables, SharedTestTransaction::for($connectionName, 'sqlite') !== null);
 
                 return;
@@ -97,6 +105,13 @@ trait RefreshesTables
             $pool = $orm->getPool();
             $pdo = $pool->pop();
             try {
+                $current = $pdo->query('SELECT DATABASE()');
+                $name = null;
+                if ($current !== false) {
+                    $name = $current->fetchColumn();
+                    $current->closeCursor();
+                }
+                self::refuseUnlessTestDatabase($connectionName, 'mysql', is_string($name) ? $name : null);
                 $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
                 try {
                     foreach ($tables as $table) {
@@ -111,6 +126,34 @@ trait RefreshesTables
         } finally {
             $orm->shutdown();
         }
+    }
+
+    private static function refuseUnlessTestDatabase(string $connectionName, string $driver, ?string $current): void
+    {
+        $variable = TestDatabaseGuard::testDatabaseVariable($connectionName);
+        $refusal = TestDatabaseGuard::refusal($connectionName, $driver, $current, [
+            'APP_ENV' => Environment::getEnvValue('APP_ENV'),
+            $variable => Environment::getEnvValue($variable),
+        ]);
+        if ($refusal !== null) {
+            throw new \LogicException($refusal);
+        }
+    }
+
+    /** The file of the main SQLite database, '' when it is in memory. */
+    private static function sqliteMainFile(\PDO $pdo): string
+    {
+        $list = $pdo->query('PRAGMA database_list');
+        if ($list === false) {
+            return '';
+        }
+        foreach ($list->fetchAll(\PDO::FETCH_ASSOC) as $row) {
+            if (($row['name'] ?? null) === 'main') {
+                return (string) ($row['file'] ?? '');
+            }
+        }
+
+        return '';
     }
 
     /** @param list<string> $tables */
