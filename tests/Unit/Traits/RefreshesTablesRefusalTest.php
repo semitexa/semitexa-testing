@@ -20,7 +20,7 @@ use Semitexa\Testing\Traits\RefreshesTables;
  */
 final class RefreshesTablesRefusalTest extends TestCase
 {
-    private const ENV = ['APP_ENV', 'DB_REFRESH_GUARD_DRIVER', 'DB_REFRESH_GUARD_SQLITE_PATH'];
+    private const ENV = ['APP_ENV', 'DB_REFRESH_GUARD_DRIVER', 'DB_REFRESH_GUARD_SQLITE_PATH', 'DB_REFRESH_GUARD_SQLITE_MEMORY'];
 
     /** @var array<string, string|false> */
     private array $previous = [];
@@ -34,6 +34,8 @@ final class RefreshesTablesRefusalTest extends TestCase
             $this->previous[$key] = getenv($key);
         }
         putenv('DB_REFRESH_GUARD_DRIVER=sqlite');
+        // Memory mode wins over the path: an inherited one would test an empty database.
+        putenv('DB_REFRESH_GUARD_SQLITE_MEMORY=0');
     }
 
     protected function tearDown(): void
