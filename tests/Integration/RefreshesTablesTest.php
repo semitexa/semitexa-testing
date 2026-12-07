@@ -77,6 +77,27 @@ final class RefreshesTablesTest extends TestCase
     }
 
     #[Test]
+    public function a_database_other_than_the_test_database_is_left_as_it_is(): void
+    {
+        // The server is on the test database; say the test database is another
+        // one, and the server's answer no longer matches: as when phpunit runs
+        // in the app container on the database the developer works in.
+        $previous = getenv('DB_TEST_DATABASE');
+        putenv('DB_TEST_DATABASE=semitexa_testing_not_this_one');
+        try {
+            $this->refreshTables(self::CHILD, self::TABLE);
+            self::fail('A database other than DB_TEST_DATABASE was emptied.');
+        } catch (\LogicException $e) {
+            self::assertStringContainsString("not the test database 'semitexa_testing_not_this_one'", $e->getMessage());
+        } finally {
+            putenv($previous === false ? 'DB_TEST_DATABASE' : 'DB_TEST_DATABASE=' . $previous);
+        }
+
+        self::assertSame(2, self::rows(self::TABLE));
+        self::assertSame(1, self::rows(self::CHILD));
+    }
+
+    #[Test]
     public function tables_named_or_given_by_resource_are_emptied_and_counters_reset(): void
     {
         $this->refreshTables(self::CHILD, RefreshProbeResource::class);
