@@ -62,11 +62,17 @@ final class RefreshesTablesTest extends TestCase
 
     public static function tearDownAfterClass(): void
     {
-        $adapter = (new OrmManager())->getAdapter();
-        $adapter->execute('DROP TABLE IF EXISTS ' . self::CHILD);
-        $adapter->execute('DROP TABLE IF EXISTS ' . self::TABLE);
-        foreach (self::$environment as $name => $value) {
-            putenv($value === false ? $name : $name . '=' . $value);
+        try {
+            $adapter = (new OrmManager())->getAdapter();
+            $adapter->execute('DROP TABLE IF EXISTS ' . self::CHILD);
+            $adapter->execute('DROP TABLE IF EXISTS ' . self::TABLE);
+        } finally {
+            // Put back even when the drops fail: the rest of the process runs
+            // with what it had, not with this class's test run.
+            foreach (self::$environment as $name => $value) {
+                putenv($value === false ? $name : $name . '=' . $value);
+            }
+            self::$environment = [];
         }
     }
 
