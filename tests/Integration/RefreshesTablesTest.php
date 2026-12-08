@@ -28,6 +28,9 @@ final class RefreshesTablesTest extends TestCase
     public const TABLE = 'semitexa_testing_refresh_probe';
     private const CHILD = 'semitexa_testing_refresh_child';
 
+    /** @var array<string, string|false> what APP_ENV and DB_TEST_DATABASE were before this class */
+    private static array $environment = [];
+
     public static function setUpBeforeClass(): void
     {
         $orm = new OrmManager();
@@ -44,6 +47,16 @@ final class RefreshesTablesTest extends TestCase
             'CREATE TABLE ' . self::CHILD . ' (id INT AUTO_INCREMENT PRIMARY KEY, probe_id INT NOT NULL,'
             . ' FOREIGN KEY (probe_id) REFERENCES ' . self::TABLE . ' (id)) ENGINE=InnoDB',
         );
+        // A test run on the database these tables are in, for this class only.
+        // The stack smoke runs every package's suite with the app's own .env
+        // (APP_ENV=dev), not through test:run, and the trait refused there, as
+        // it should for any table but these probes, which this class makes and
+        // drops itself (installer#153's smoke, 2026-12-08).
+        $database = $adapter->execute('SELECT DATABASE() AS d')->rows[0]['d'] ?? null;
+        self::assertIsString($database);
+        self::$environment = ['APP_ENV' => getenv('APP_ENV'), 'DB_TEST_DATABASE' => getenv('DB_TEST_DATABASE')];
+        putenv('APP_ENV=test');
+        putenv('DB_TEST_DATABASE=' . $database);
         $orm->shutdown();
     }
 
@@ -52,6 +65,9 @@ final class RefreshesTablesTest extends TestCase
         $adapter = (new OrmManager())->getAdapter();
         $adapter->execute('DROP TABLE IF EXISTS ' . self::CHILD);
         $adapter->execute('DROP TABLE IF EXISTS ' . self::TABLE);
+        foreach (self::$environment as $name => $value) {
+            putenv($value === false ? $name : $name . '=' . $value);
+        }
     }
 
     protected function setUp(): void
