@@ -104,21 +104,49 @@ final class TestResponse
         return $this;
     }
 
-    /** The text appears in the body, as is. */
+    /**
+     * The text appears in the body, as given or as a template printed it:
+     * Twig escapes "O'Brien" to "O&#039;Brien", so the page shows the text
+     * the raw body does not contain.
+     */
     public function assertSee(string $text): self
     {
-        Assert::assertStringContainsString($text, $this->body());
+        $body = $this->body();
+        $escaped = self::escaped($text);
+        Assert::assertThat(
+            $body,
+            Assert::logicalOr(Assert::stringContains($text), Assert::stringContains($escaped)),
+            $escaped === $text
+            ? "The body does not contain '{$text}'. Body: " . $this->excerpt()
+            : "The body contains neither '{$text}' nor its HTML-escaped form '{$escaped}'. Body: " . $this->excerpt(),
+        );
 
         return $this;
     }
 
-    /** The text is absent from a body that has something in it: an empty body proves nothing. */
-    public function assertDontSee(string $text): self
+    /**
+     * The text is absent, in either form, from a body that has something in
+     * it: an empty body proves nothing. To prove markup was escaped
+     * ('<script>' must not be there raw, '&lt;script&gt;' may), pass
+     * $alsoEscaped: false.
+     */
+    public function assertDontSee(string $text, bool $alsoEscaped = true): self
     {
-        Assert::assertNotSame('', $this->body(), "The body is empty, so not seeing '{$text}' in it says nothing.");
-        Assert::assertStringNotContainsString($text, $this->body());
+        $body = $this->body();
+        Assert::assertNotSame('', $body, "The body is empty, so not seeing '{$text}' in it says nothing.");
+        Assert::assertStringNotContainsString($text, $body, "The body contains '{$text}'.");
+        $escaped = self::escaped($text);
+        if ($alsoEscaped && $escaped !== $text) {
+            Assert::assertStringNotContainsString($escaped, $body, "The body contains '{$text}' HTML-escaped, as '{$escaped}' (alsoEscaped: false looks for the raw text only).");
+        }
 
         return $this;
+    }
+
+    /** What Twig's html escaper writes for the text. */
+    private static function escaped(string $text): string
+    {
+        return htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 
     private function excerpt(): string
