@@ -83,4 +83,46 @@ final class TestResponseTest extends TestCase
         $this->expectExceptionMessage("The body is empty, so not seeing 'secret' in it says nothing.");
         (new TestResponse(new HttpResponse('', 200)))->assertDontSee('secret');
     }
+
+    /** tk-test-assert-see-ignores-html-escaping: a page printed by Twig holds the escaped text. */
+    #[Test]
+    public function a_text_the_template_escaped_is_seen(): void
+    {
+        $text = "Tom & Jerry O'Brien";
+        $page = new TestResponse(new HttpResponse('<h1>' . htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</h1>', 200));
+        self::assertStringContainsString('<h1>Tom', $page->body());
+        self::assertStringNotContainsString($text, $page->body(), 'the raw text is not in the body, only its escaped form');
+
+        $page->assertSee($text);
+
+        try {
+            $page->assertDontSee($text);
+            self::fail('assertDontSee passed on a page that shows the text');
+        } catch (AssertionFailedError $e) {
+            self::assertStringContainsString('Tom &amp; Jerry O&#039;Brien', $e->getMessage(), 'it says which form it found');
+        }
+    }
+
+    /** Proving markup was escaped: the raw tag is absent, its escaped form is allowed. */
+    #[Test]
+    public function markup_escaped_on_the_page_is_not_seen_raw(): void
+    {
+        $page = new TestResponse(new HttpResponse('<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>', 200));
+
+        $page->assertDontSee('<script>', alsoEscaped: false);
+
+        $this->expectException(AssertionFailedError::class);
+        $page->assertDontSee('<script>');
+    }
+
+    #[Test]
+    public function a_text_in_neither_form_is_not_seen_and_the_message_names_both(): void
+    {
+        try {
+            (new TestResponse(new HttpResponse('<h1>Someone else</h1>', 200)))->assertSee("O'Brien");
+            self::fail('assertSee passed on a page without the text');
+        } catch (AssertionFailedError $e) {
+            self::assertStringContainsString("neither 'O'Brien' nor its HTML-escaped form 'O&#039;Brien'", $e->getMessage());
+        }
+    }
 }
