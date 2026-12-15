@@ -38,6 +38,19 @@ final class BuilderFixtureInitialising implements InitializesAfterInjectionInter
     }
 }
 
+/** A tool: the container that runs it builds it, so a test may too. */
+#[\Semitexa\Core\Tool\AsTool(name: 'builder-fixture-tool')]
+final class BuilderFixtureTool
+{
+    #[\Semitexa\Core\Attribute\InjectAsReadonly]
+    protected BuilderFixtureClockInterface $clock;
+
+    public function stamp(): string
+    {
+        return 'at ' . $this->clock->now();
+    }
+}
+
 /** Deliberately not container-managed: a value object with a real constructor. */
 final readonly class BuilderFixtureValueObject
 {
@@ -74,6 +87,21 @@ final class BuildsContainerManagedObjectsTest extends TestCase
             $service->initialized,
             'a test that skips initialize() exercises a state the runtime never produces',
         );
+    }
+
+    #[Test]
+    public function it_builds_a_tool_because_its_runner_does(): void
+    {
+        $tool = $this->createWithDependencies(BuilderFixtureTool::class, [
+            'clock' => new class implements BuilderFixtureClockInterface {
+                public function now(): string
+                {
+                    return 'noon';
+                }
+            },
+        ]);
+
+        self::assertSame('at noon', $tool->stamp());
     }
 
     #[Test]

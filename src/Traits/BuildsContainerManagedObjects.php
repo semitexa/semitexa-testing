@@ -112,9 +112,12 @@ trait BuildsContainerManagedObjects
 
         // #[AsRepository] lives in semitexa/orm, which this package does not
         // depend on. Matched by name so the trait stays usable in an install
-        // without the ORM rather than fataling on a missing class.
+        // without the ORM rather than fataling on a missing class. #[AsTool]
+        // too: a tool is built by the container that runs it (the assistant's
+        // resolver, the MCP endpoint), and core gained it after this package's
+        // core floor.
         foreach ($reflection->getAttributes() as $attribute) {
-            if ($attribute->getName() === 'Semitexa\\Orm\\Attribute\\AsRepository') {
+            if (in_array($attribute->getName(), ['Semitexa\\Orm\\Attribute\\AsRepository', 'Semitexa\\Core\\Tool\\AsTool'], true)) {
                 return true;
             }
         }
