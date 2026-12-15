@@ -117,7 +117,8 @@ trait BuildsContainerManagedObjects
         // resolver, the MCP endpoint), and core gained it after this package's
         // core floor.
         foreach ($reflection->getAttributes() as $attribute) {
-            if (in_array($attribute->getName(), ['Semitexa\\Orm\\Attribute\\AsRepository', 'Semitexa\\Core\\Tool\\AsTool'], true)) {
+            // Class names are case-insensitive in PHP; getName() keeps the spelling written.
+            if (in_array(strtolower(ltrim($attribute->getName(), '\\')), ['semitexa\\orm\\attribute\\asrepository', 'semitexa\\core\\tool\\astool'], true)) {
                 return true;
             }
         }

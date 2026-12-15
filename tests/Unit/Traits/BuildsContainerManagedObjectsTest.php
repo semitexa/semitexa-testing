@@ -51,6 +51,20 @@ final class BuilderFixtureTool
     }
 }
 
+/** The same tool attribute spelled in another case: PHP resolves it to the same class. */
+// @phpstan-ignore class.nameCase (the other spelling is what this fixture tests)
+#[\semitexa\core\tool\astool(name: 'builder-fixture-tool-lowercase')]
+final class BuilderFixtureToolSpelledLowercase
+{
+    #[\Semitexa\Core\Attribute\InjectAsReadonly]
+    protected BuilderFixtureClockInterface $clock;
+
+    public function stamp(): string
+    {
+        return 'at ' . $this->clock->now();
+    }
+}
+
 /** Deliberately not container-managed: a value object with a real constructor. */
 final readonly class BuilderFixtureValueObject
 {
@@ -93,6 +107,21 @@ final class BuildsContainerManagedObjectsTest extends TestCase
     public function it_builds_a_tool_because_its_runner_does(): void
     {
         $tool = $this->createWithDependencies(BuilderFixtureTool::class, [
+            'clock' => new class implements BuilderFixtureClockInterface {
+                public function now(): string
+                {
+                    return 'noon';
+                }
+            },
+        ]);
+
+        self::assertSame('at noon', $tool->stamp());
+    }
+
+    #[Test]
+    public function it_builds_a_tool_whose_attribute_is_spelled_in_another_case(): void
+    {
+        $tool = $this->createWithDependencies(BuilderFixtureToolSpelledLowercase::class, [
             'clock' => new class implements BuilderFixtureClockInterface {
                 public function now(): string
                 {
