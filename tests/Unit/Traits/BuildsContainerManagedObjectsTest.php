@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\TestCase;
 use Semitexa\Core\Attribute\AsService;
+use Semitexa\Core\Attribute\ImpliesService;
 use Semitexa\Core\Contract\InitializesAfterInjectionInterface;
 use Semitexa\Testing\Traits\BuildsContainerManagedObjects;
 
@@ -63,6 +64,35 @@ final class BuilderFixtureToolSpelledLowercase
     {
         return 'at ' . $this->clock->now();
     }
+}
+
+/** An attribute of some package whose carriers are services, as #[AsLlmProvider] of semitexa/llm is. */
+#[\Attribute(\Attribute::TARGET_CLASS)]
+final class BuilderFixtureMakesAService implements ImpliesService
+{
+}
+
+/** One that says nothing of the kind. */
+#[\Attribute(\Attribute::TARGET_CLASS)]
+final class BuilderFixtureLabel
+{
+}
+
+#[BuilderFixtureMakesAService]
+final class BuilderFixtureServiceByImplication
+{
+    #[\Semitexa\Core\Attribute\InjectAsReadonly]
+    protected BuilderFixtureClockInterface $clock;
+
+    public function stamp(): string
+    {
+        return 'at ' . $this->clock->now();
+    }
+}
+
+#[BuilderFixtureLabel]
+final class BuilderFixtureLabelled
+{
 }
 
 /** Deliberately not container-managed: a value object with a real constructor. */
@@ -131,6 +161,30 @@ final class BuildsContainerManagedObjectsTest extends TestCase
         ]);
 
         self::assertSame('at noon', $tool->stamp());
+    }
+
+    #[Test]
+    public function it_builds_what_an_attribute_of_another_package_makes_a_service(): void
+    {
+        $service = $this->createWithDependencies(BuilderFixtureServiceByImplication::class, [
+            'clock' => new class implements BuilderFixtureClockInterface {
+                public function now(): string
+                {
+                    return 'noon';
+                }
+            },
+        ]);
+
+        self::assertSame('at noon', $service->stamp());
+    }
+
+    #[Test]
+    public function it_refuses_a_class_whose_attribute_makes_it_no_service(): void
+    {
+        $this->expectException(AssertionFailedError::class);
+        $this->expectExceptionMessageMatches('/BuilderFixtureLabelled is not container-managed/');
+
+        $this->createWithDependencies(BuilderFixtureLabelled::class);
     }
 
     #[Test]
