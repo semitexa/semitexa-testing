@@ -12,6 +12,7 @@ use Semitexa\Core\Attribute\AsPayloadHandler;
 use Semitexa\Core\Attribute\AsPipelineListener;
 use Semitexa\Core\Attribute\AsServerLifecycleListener;
 use Semitexa\Core\Attribute\AsService;
+use Semitexa\Core\Attribute\ImpliesService;
 use Semitexa\Core\Attribute\SatisfiesRepositoryContract;
 use Semitexa\Core\Attribute\SatisfiesServiceContract;
 use Semitexa\Core\Contract\InitializesAfterInjectionInterface;
@@ -118,6 +119,11 @@ trait BuildsContainerManagedObjects
         // 2026.12.10.1734, this package's core floor since the package's own
         // test uses it.
         foreach ($reflection->getAttributes() as $attribute) {
+            // A package's own attribute may make its carriers services, as
+            // #[AsLlmProvider] of semitexa/llm does.
+            if (is_a($attribute->getName(), ImpliesService::class, true)) {
+                return true;
+            }
             // Class names are case-insensitive in PHP; getName() keeps the spelling written.
             if (in_array(strtolower(ltrim($attribute->getName(), '\\')), ['semitexa\\orm\\attribute\\asrepository', 'semitexa\\core\\tool\\astool'], true)) {
                 return true;
