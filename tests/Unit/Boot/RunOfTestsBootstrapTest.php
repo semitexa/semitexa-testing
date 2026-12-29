@@ -22,7 +22,7 @@ final class RunOfTestsBootstrapTest extends TestCase
             $known[$side] = new \ReflectionProperty(Terminal::class, $side);
         }
         $was = array_map(static fn (\ReflectionProperty $side): mixed => $side->getValue(), $known);
-        [$hooks, $option] = [Runtime::getHookFlags(), \Swoole\Coroutine::getOptions()['hook_flags'] ?? SWOOLE_HOOK_ALL];
+        $option = \Swoole\Coroutine::getOptions()['hook_flags'] ?? SWOOLE_HOOK_ALL;
         try {
             foreach ($known as $side) {
                 $side->setValue(null, null);
@@ -31,9 +31,10 @@ final class RunOfTestsBootstrapTest extends TestCase
 
             self::assertSame([80, 50], [(new Terminal())->getWidth(), (new Terminal())->getHeight()]);
         } finally {
-            Runtime::enableCoroutine($hooks);
-            // Co\run() hooks again only when it is told to after an explicit 0.
-            \Swoole\Coroutine::set(['hook_flags' => $option]);
+            // Not enableCoroutine(Runtime::getHookFlags()): an earlier test leaves the flags said and the hooks off, and that
+            // turned them on for all that came after it. The next proc_open() ended the run.
+            Runtime::enableCoroutine(0);
+            \Swoole\Coroutine::set(['hook_flags' => $option]); // what Co\run() hooks with, as it was: after an explicit 0, nothing
             foreach ($known as $side => $property) {
                 $property->setValue(null, $was[$side]);
             }
