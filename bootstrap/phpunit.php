@@ -74,6 +74,18 @@ declare(strict_types=1);
         ini_set('memory_limit', '2G');
     }
 
+    // The console asks `stty` for the terminal's size in a process of its own, and once a test has turned
+    // Swoole's hooks on, starting one outside a coroutine is a fatal error that ends the run. The size it
+    // takes without a terminal, said here, is never asked for, and is the same on every machine.
+    foreach (['COLUMNS' => '80', 'LINES' => '50'] as $name => $size) {
+        putenv($name . '=' . $size);
+        $_ENV[$name] = $_SERVER[$name] = $size;
+    }
+
+    // PHPUnit keeps a test's output in a buffer, and a fatal error printed there is lost with it: the run
+    // ended with 255 and no word of why (tk-orm-tests-leave-the-hooks-on). STDERR has no buffer.
+    ini_set('display_errors', 'stderr');
+
     $autoload = null;
     $candidates = [];
 
