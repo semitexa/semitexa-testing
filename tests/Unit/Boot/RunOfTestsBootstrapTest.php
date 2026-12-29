@@ -40,6 +40,13 @@ final class RunOfTestsBootstrapTest extends TestCase
         }
     }
 
+    /** The size alone would not tell: without a terminal the console falls to the same one by itself. */
+    #[Test]
+    public function the_size_of_the_terminal_is_said_by_the_bootstrap(): void
+    {
+        self::assertSame(['80', '50'], [getenv('COLUMNS'), getenv('LINES')]);
+    }
+
     /** On STDOUT it is lost in the buffer PHPUnit keeps a test's output in. */
     #[Test]
     public function a_fatal_error_of_a_run_is_told_on_stderr(): void
