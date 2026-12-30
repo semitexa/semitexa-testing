@@ -27,6 +27,34 @@ use Semitexa\Core\Attribute\Capability;
         'trusting that a typed payload cannot be violated by a real client',
     ],
 )]
+#[Capability(
+    id: 'testing.container-managed',
+    summary: 'createWithDependencies() builds one service, handler, listener or command for a unit test, with the substitutes you name in place of what the container injects.',
+    useWhen: 'A unit test needs a class that takes its dependencies through injected properties.',
+    avoidWhen: 'The class has a constructor of its own (a domain model, a DTO, a payload, a value object). Call it; the helper refuses such a class.',
+    replaces: [
+        'a method such as bindDependencies() or withCollaborators() that production code carries for its test alone',
+        'constructor parameters on a service, added so that a test can pass them',
+        'a new ReflectionProperty() line in the test for every dependency',
+    ],
+    usage: <<<'USAGE'
+        use Semitexa\Testing\Traits\BuildsContainerManagedObjects;
+
+        final class InvoiceTotalsTest extends TestCase
+        {
+            use BuildsContainerManagedObjects;
+
+            #[Test]
+            public function the_rate_of_the_country_is_added(): void
+            {
+                // Property name => substitute. A class with an initialize() has it run after them, as in the container.
+                $totals = $this->createWithDependencies(InvoiceTotals::class, ['rates' => new FixedRates(['UA' => 20])]);
+
+                self::assertSame(120, $totals->withTax(100, 'UA'));
+            }
+        }
+        USAGE,
+)]
 final class Capabilities
 {
 }
