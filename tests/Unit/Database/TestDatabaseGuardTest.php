@@ -10,6 +10,20 @@ use Semitexa\Testing\Application\Service\Database\TestDatabaseGuard;
 
 final class TestDatabaseGuardTest extends TestCase
 {
+    private string $dir;
+
+    protected function setUp(): void
+    {
+        $dir = sys_get_temp_dir() . '/test-database-guard-' . bin2hex(random_bytes(4));
+        mkdir($dir);
+        $this->dir = (string) realpath($dir);
+    }
+
+    protected function tearDown(): void
+    {
+        exec('rm -rf ' . escapeshellarg($this->dir));
+    }
+
     #[Test]
     public function the_test_database_under_app_env_test_passes(): void
     {
@@ -63,5 +77,45 @@ final class TestDatabaseGuardTest extends TestCase
 
         // A sibling whose name only starts like the temp directory is outside it.
         self::assertNotNull(TestDatabaseGuard::refusal('default', 'sqlite', '/tmpfoo/app.sqlite', $env, '/tmp'));
+    }
+
+    /** test:run gives a project on SQLite a file under the project: orm:sync and PHPUnit run in containers of their own, which share no temp directory. */
+    #[Test]
+    public function sqlite_passes_on_the_file_test_run_gives_the_tests_and_on_no_other(): void
+    {
+        $site = $this->file('site.sqlite');
+        $test = $this->file('site_test.sqlite');
+        $env = ['APP_ENV' => 'test', 'DB_TEST_SQLITE_PATH' => $test];
+
+        self::assertNull(TestDatabaseGuard::refusal('default', 'sqlite', $test, $env, '/nowhere'));
+        self::assertStringContainsString($site, (string) TestDatabaseGuard::refusal('default', 'sqlite', $site, $env, '/nowhere'));
+        self::assertNotNull(TestDatabaseGuard::refusal('default', 'sqlite', $test, ['APP_ENV' => 'dev'] + $env, '/nowhere'));
+
+        // A named connection has a variable of its own and no default, as on MySQL.
+        self::assertNotNull(TestDatabaseGuard::refusal('shop-stats', 'sqlite', $test, $env, '/nowhere'));
+        self::assertNull(TestDatabaseGuard::refusal('shop-stats', 'sqlite', $test, ['APP_ENV' => 'test', 'DB_SHOP_STATS_TEST_SQLITE_PATH' => $test], '/nowhere'));
+    }
+
+    #[Test]
+    public function the_default_sqlite_test_file_is_the_one_under_the_working_directory(): void
+    {
+        $file = $this->file(TestDatabaseGuard::DEFAULT_TEST_SQLITE_PATH);
+        $previous = (string) getcwd();
+        chdir($this->dir);
+        try {
+            self::assertNull(TestDatabaseGuard::refusal('default', 'sqlite', $file, ['APP_ENV' => 'test'], '/nowhere'));
+            self::assertNotNull(TestDatabaseGuard::refusal('default', 'sqlite', $this->file('var/database/semitexa.sqlite'), ['APP_ENV' => 'test'], '/nowhere'));
+        } finally {
+            chdir($previous);
+        }
+    }
+
+    private function file(string $name): string
+    {
+        $path = $this->dir . '/' . $name;
+        @mkdir(dirname($path), 0o755, true);
+        touch($path);
+
+        return $path;
     }
 }
