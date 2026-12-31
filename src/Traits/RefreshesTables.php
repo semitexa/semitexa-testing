@@ -131,9 +131,11 @@ trait RefreshesTables
     private static function refuseUnlessTestDatabase(string $connectionName, string $driver, ?string $current): void
     {
         $variable = TestDatabaseGuard::testDatabaseVariable($connectionName);
+        $sqliteVariable = TestDatabaseGuard::testSqliteVariable($connectionName);
         $refusal = TestDatabaseGuard::refusal($connectionName, $driver, $current, [
             'APP_ENV' => Environment::getEnvValue('APP_ENV'),
             $variable => Environment::getEnvValue($variable),
+            $sqliteVariable => Environment::getEnvValue($sqliteVariable),
         ]);
         if ($refusal !== null) {
             throw new \LogicException($refusal);
