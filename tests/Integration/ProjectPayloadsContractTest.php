@@ -66,14 +66,8 @@ final class ProjectPayloadsContractTest extends TestCase
         );
         $payloads = $classDiscovery->findClassesWithAttribute(TestablePayload::class);
 
-        if ($payloads === []) {
-            // Honest "nothing to verify" — empty discovery is a project state,
-            // not a discovery defect (the previous test already proved the
-            // discovery surface is healthy). Adding `#[TestablePayload(...)]`
-            // to any payload in the codebase automatically enrols it here.
-            self::markTestSkipped('No #[TestablePayload] adopters found in this project checkout.');
-        }
-
+        // None is a state of the project, not a check that was left out: the test above
+        // proved that discovery answers. A payload that takes the attribute is in this loop.
         foreach ($payloads as $class) {
             $this->assertPayloadContract($class);
         }
