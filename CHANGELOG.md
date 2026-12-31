@@ -7,7 +7,7 @@ next release tag. This file is machine-read by `update:changelog` and the OS
 
 It begins after 2026.12.30.0435; what earlier releases changed is in their tags and pull requests.
 
-## Unreleased
+## 2026.12.31.2212 — 2026-12-31
 
 ### Changed
 - On SQLite `RefreshesTables` also works on the file `bin/semitexa test:run` gives the tests (`DB_TEST_SQLITE_PATH`, by default `var/database/semitexa_test.sqlite`; `DB_<NAME>_TEST_SQLITE_PATH` for a named connection). The site's own file is refused as before.
