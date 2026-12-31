@@ -66,8 +66,14 @@ final class ProjectPayloadsContractTest extends TestCase
         );
         $payloads = $classDiscovery->findClassesWithAttribute(TestablePayload::class);
 
-        // None is a state of the project, not a check that was left out: the test above
-        // proved that discovery answers. A payload that takes the attribute is in this loop.
+        // One that could not be loaded is in no answer; its source says whether it was one of these.
+        $files = $classDiscovery->getClassMap();
+        foreach ($classDiscovery->unloadableClasses() as $class => $why) {
+            $source = is_file($files[$class] ?? '') ? file_get_contents($files[$class]) : false;
+            self::assertTrue($source !== false && stripos($source, 'TestablePayload') === false, "{$class} could not be loaded: {$why}");
+        }
+
+        // So none is a state of the project, not a check that was left out.
         foreach ($payloads as $class) {
             $this->assertPayloadContract($class);
         }
