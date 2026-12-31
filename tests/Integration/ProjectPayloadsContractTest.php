@@ -66,14 +66,14 @@ final class ProjectPayloadsContractTest extends TestCase
         );
         $payloads = $classDiscovery->findClassesWithAttribute(TestablePayload::class);
 
-        if ($payloads === []) {
-            // Honest "nothing to verify" — empty discovery is a project state,
-            // not a discovery defect (the previous test already proved the
-            // discovery surface is healthy). Adding `#[TestablePayload(...)]`
-            // to any payload in the codebase automatically enrols it here.
-            self::markTestSkipped('No #[TestablePayload] adopters found in this project checkout.');
+        // One that could not be loaded is in no answer; its source says whether it was one of these.
+        $files = $classDiscovery->getClassMap();
+        foreach ($classDiscovery->unloadableClasses() as $class => $why) {
+            $source = is_file($files[$class] ?? '') ? file_get_contents($files[$class]) : false;
+            self::assertTrue($source !== false && stripos($source, 'TestablePayload') === false, "{$class} could not be loaded: {$why}");
         }
 
+        // So none is a state of the project, not a check that was left out.
         foreach ($payloads as $class) {
             $this->assertPayloadContract($class);
         }
