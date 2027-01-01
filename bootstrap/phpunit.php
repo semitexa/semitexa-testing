@@ -21,6 +21,8 @@ declare(strict_types=1);
  *      append trace events into temp project roots and perturb asserted
  *      output (flaky failures). No test depends on an *inherited* id — the
  *      ones exercising the env fallback set and clear their own.
+ *   5. Begin every test with Swoole's hooks off, whatever the one before it
+ *      left ({@see \Semitexa\Testing\Boot\SwooleHooksOffBetweenTests}).
  *
  * Test namespace registration intentionally lives here — never in root
  * composer autoload.files — to keep production runtime free of test
@@ -123,6 +125,7 @@ declare(strict_types=1);
 
     \Semitexa\Core\Boot\LocalModuleAutoloadRegistrar::register();
     \Semitexa\Testing\Boot\LocalModuleTestAutoloadRegistrar::register();
+    \Semitexa\Testing\Boot\SwooleHooksOffBetweenTests::register();
 
     // A MySQL host this process cannot even resolve is a run outside the
     // stack: `vendor/bin/phpunit` on the host, where DB_HOST=mysql names a

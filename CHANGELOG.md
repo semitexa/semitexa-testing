@@ -7,6 +7,11 @@ next release tag. This file is machine-read by `update:changelog` and the OS
 
 It begins after 2026.12.30.0435; what earlier releases changed is in their tags and pull requests.
 
+## Unreleased
+
+### Fixed
+- Every test begins with Swoole's runtime hooks off. A test that turned them on, or ran a coroutine, could leave that to the ones after it: a process started there ended the whole run with a fatal error, and code that asks for the hooks to know a worker from a command took the next test for a worker. A test that wants them turns them on itself, as before.
+
 ## 2026.12.31.2212 — 2026-12-31
 
 ### Changed
